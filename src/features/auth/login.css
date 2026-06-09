@@ -1,0 +1,40 @@
+.auth { display: grid; grid-template-columns: 1.05fr .95fr; min-height: 100vh; background: var(--ink); color: oklch(90% 0.01 70); }
+.auth-art {
+  position: relative; overflow: hidden; padding: 48px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  background:
+    radial-gradient(820px 520px at 20% 18%, color-mix(in oklch,var(--ember) 40%, transparent), transparent 55%),
+    radial-gradient(700px 600px at 95% 95%, color-mix(in oklch,var(--indigo) 50%, transparent), transparent 55%),
+    linear-gradient(160deg, oklch(20% 0.03 270), oklch(16% 0.02 255));
+}
+.auth-art::after { content: 'ፍና'; position: absolute; right: -20px; bottom: -70px; font-family: var(--ethiopic); font-size: 340px; line-height: 1; color: oklch(100% 0 0 /.05); }
+.glyph-paths { position: absolute; inset: 0; opacity: .5; }
+.brandline { display: flex; align-items: center; gap: 13px; position: relative; }
+.brandline .mk { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(150deg,var(--ember),oklch(58% 0.16 28)); font-family: var(--ethiopic); font-size: 24px; color: #fff; box-shadow: 0 8px 28px -6px color-mix(in oklch,var(--ember) 70%, transparent); }
+.brandline b { font-family: var(--display); font-weight: 800; font-size: 22px; color: #fff; }
+.brandline span { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: oklch(70% 0.02 70); display: block; }
+.art-quote { position: relative; max-width: 440px; }
+.art-quote h2 { font-family: var(--display); font-weight: 700; font-size: 34px; color: #fff; line-height: 1.15; letter-spacing: -0.02em; }
+.art-quote p { color: oklch(78% 0.02 70); margin-top: 14px; font-size: 14px; line-height: 1.6; }
+.art-foot { position: relative; display: flex; gap: 28px; font-family: var(--mono); font-size: 11px; color: oklch(62% 0.02 70); }
+.art-foot b { color: var(--ember); display: block; font-size: 18px; font-family: var(--display); }
+
+.auth-form { background: var(--surface); color: var(--fg); display: grid; place-items: center; padding: 40px; }
+.form-card { width: 100%; max-width: 380px; }
+.form-card .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ember-ink); }
+.form-card h1 { font-size: 28px; margin: 8px 0 6px; }
+.form-card .lede { color: var(--muted); font-size: 13.5px; margin-bottom: 26px; }
+.field { margin-bottom: 16px; }
+.field label { font-size: 12.5px; font-weight: 600; color: var(--fg); display: block; margin-bottom: 6px; }
+.field .err-msg { color: var(--danger); font-size: 11.5px; margin-top: 5px; display: flex; align-items: center; gap: 5px; }
+.pw-wrap { position: relative; }
+.pw-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--faint); cursor: pointer; font-size: 11px; font-weight: 600; font-family: var(--mono); }
+.form-row { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 22px; font-size: 12.5px; }
+.check { display: flex; align-items: center; gap: 7px; color: var(--muted); cursor: pointer; }
+.check input { accent-color: var(--ember); width: 15px; height: 15px; }
+.form-card .btn.primary { width: 100%; padding: 12px; font-size: 14px; }
+.alt { text-align: center; margin-top: 18px; font-size: 12.5px; color: var(--muted); }
+.unauth { background: var(--danger-wash); border: 1px solid color-mix(in oklch,var(--danger) 26%, transparent); color: var(--danger); border-radius: 11px; padding: 13px 15px; margin-bottom: 20px; font-size: 12.5px; gap: 10px; align-items: flex-start; display: flex; }
+.unauth svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+
+@media (max-width: 900px) { .auth { grid-template-columns: 1fr; } .auth-art { display: none; } }
