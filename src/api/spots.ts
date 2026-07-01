@@ -1,5 +1,6 @@
 import { api } from "./client";
-import type { Spot, PaginationMeta } from "@/types";
+import type { Spot, PaginationMeta, SpotCategory, SpotStatus } from "@/types";
+import { buildSpotFormData } from "@/features/spots/spotFormUtils";
 
 export interface SpotListParams {
   page?: number;
@@ -16,7 +17,6 @@ interface SpotListResponse {
 }
 
 export async function listSpots(params: SpotListParams) {
-  // Force the paginated response shape by always sending page + limit.
   const { data } = await api.get<SpotListResponse | Spot[]>("/spot", {
     params: { page: 1, limit: 20, ...params },
   });
@@ -58,6 +58,8 @@ export interface SpotPayload {
   tags?: string[];
   features?: string[];
   bestTime?: string;
+  hours?: Record<string, [number, number] | null>;
+  status?: SpotStatus;
   website?: string;
   instagram?: string;
   facebook?: string;
@@ -70,7 +72,7 @@ export interface SpotPayload {
 
 export async function createSpot(payload: SpotPayload, files?: File[]) {
   if (files && files.length) {
-    const form = buildSpotForm(payload, files);
+    const form = buildSpotFormData(payload, files);
     const { data } = await api.post<Spot>("/spot", form);
     return data;
   }
@@ -83,13 +85,21 @@ export async function updateSpot(
   payload: Partial<SpotPayload>,
   files?: File[]
 ) {
-  if (files && files.length) {
-    const form = buildSpotForm(payload, files);
+  if ((files && files.length) || payload.images !== undefined) {
+    const form = buildSpotFormData(payload, files ?? []);
     const { data } = await api.put<Spot>(`/spot/${id}`, form);
     return data;
   }
   const { data } = await api.put<Spot>(`/spot/${id}`, payload);
   return data;
+}
+
+export async function patchSpotCategory(id: string, category: SpotCategory) {
+  return updateSpot(id, { category });
+}
+
+export async function patchSpotListingStatus(id: string, status: SpotStatus) {
+  return updateSpot(id, { status });
 }
 
 export async function updateSpotStatus(
@@ -163,21 +173,4 @@ export async function getWeeklySpotRank() {
 export async function runWeeklyChampionJob() {
   const { data } = await api.post("/spot/cron/weekly-champion");
   return data;
-}
-
-function buildSpotForm(
-  payload: Partial<SpotPayload>,
-  files: File[]
-): FormData {
-  const form = new FormData();
-  Object.entries(payload).forEach(([key, value]) => {
-    if (value === undefined || value === null) return;
-    if (Array.isArray(value)) {
-      value.forEach((v) => form.append(key, String(v)));
-    } else {
-      form.append(key, String(value));
-    }
-  });
-  files.forEach((f) => form.append("images", f));
-  return form;
 }

@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { getSpot, deleteRejectedSpot, setEditorsPick, updateSpotStatus } from "@/api/spots";
+import { deleteRejectedSpot, getSpot, setEditorsPick, updateSpotStatus } from "@/api/spots";
 import { extractErrorMessage } from "@/api/client";
 import { Topbar } from "@/components/shell/Topbar";
 import { MainScroll } from "@/components/shell/AppShell";
@@ -10,6 +11,8 @@ import { useToast } from "@/components/ui/Toast";
 import { categoryLabel, duotoneFor, formatNumber } from "@/lib/format";
 import { hasPermission } from "@/lib/permissions";
 import { useAuthStore } from "@/app/authStore";
+import { WEEKDAY_LABELS, WEEKDAYS, type Weekday } from "./constants";
+import { RejectSpotModal } from "./components/RejectSpotModal";
 
 export function SpotDetailPage() {
   const { id } = useParams();
@@ -18,6 +21,8 @@ export function SpotDetailPage() {
   const { toast } = useToast();
   const authUser = useAuthStore((s) => s.user);
   const canApprove = hasPermission(authUser, "spots.approve");
+  const canCurate = hasPermission(authUser, "curation.manage");
+  const [rejectOpen, setRejectOpen] = useState(false);
 
   const spotQ = useQuery({ queryKey: ["spot", id], queryFn: () => getSpot(id!), enabled: Boolean(id) });
 
@@ -27,6 +32,7 @@ export function SpotDetailPage() {
       toast("Editor’s pick updated");
       qc.invalidateQueries({ queryKey: ["spot", id] });
       qc.invalidateQueries({ queryKey: ["editors-picks"] });
+      qc.invalidateQueries({ queryKey: ["spots"] });
     },
     onError: (e) => toast(extractErrorMessage(e), "danger"),
   });
@@ -45,8 +51,22 @@ export function SpotDetailPage() {
     mutationFn: (status: "approved" | "rejected") => updateSpotStatus(id!, status),
     onSuccess: (_, status) => {
       toast(status === "approved" ? "Spot is live on FENA" : "Spot rejected");
+      setRejectOpen(false);
       qc.invalidateQueries({ queryKey: ["spot", id] });
       qc.invalidateQueries({ queryKey: ["spots"] });
+      qc.invalidateQueries({ queryKey: ["overview"] });
+    },
+    onError: (e) => toast(extractErrorMessage(e), "danger"),
+  });
+
+  const rejectMut = useMutation({
+    mutationFn: (rejectReason?: string) => updateSpotStatus(id!, "rejected", rejectReason),
+    onSuccess: () => {
+      toast("Spot rejected");
+      setRejectOpen(false);
+      qc.invalidateQueries({ queryKey: ["spot", id] });
+      qc.invalidateQueries({ queryKey: ["spots"] });
+      qc.invalidateQueries({ queryKey: ["overview"] });
     },
     onError: (e) => toast(extractErrorMessage(e), "danger"),
   });
@@ -99,7 +119,7 @@ export function SpotDetailPage() {
                 <div className="card" style={{ overflow: "hidden" }}>
                   {s.images?.length ? (
                     <div className="row" style={{ gap: 0, flexWrap: "wrap" }}>
-                      {s.images.slice(0, 4).map((src, i) => (
+                      {s.images.map((src, i) => (
                         <img key={i} src={src} alt="" style={{ width: "50%", height: 160, objectFit: "cover" }} />
                       ))}
                     </div>
@@ -117,6 +137,15 @@ export function SpotDetailPage() {
                         ))}
                       </div>
                     ) : null}
+                    {s.features?.length ? (
+                      <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+                        {s.features.map((f) => (
+                          <span key={f} className="pill ok" style={{ padding: "2px 9px", fontSize: 11 }}>
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 
@@ -128,32 +157,67 @@ export function SpotDetailPage() {
                   <DetailRow label="Coordinates" value={s.lat && s.lng ? `${s.lat}, ${s.lng}` : "—"} />
                   <DetailRow label="Website" value={s.website || "—"} />
                   <DetailRow label="Instagram" value={s.instagram || "—"} />
+                  <DetailRow label="Facebook" value={s.facebook || "—"} />
+                  <DetailRow label="Twitter / X" value={s.twitter || "—"} />
+                  <DetailRow label="Phone" value={s.phone || "—"} />
+                  <DetailRow label="Email" value={s.email || "—"} />
                   <DetailRow label="Created" value={new Date(s.createdAt).toLocaleDateString()} />
+                  <DetailRow label="Updated" value={new Date(s.updatedAt).toLocaleDateString()} />
                 </div>
+
+                {s.hours && Object.keys(s.hours).length > 0 && (
+                  <div className="card pad">
+                    <h3 style={{ fontSize: 15, marginBottom: 12 }}>Opening hours</h3>
+                    {WEEKDAYS.map((day) => {
+                      const hours = s.hours?.[day as Weekday];
+                      return (
+                        <DetailRow
+                          key={day}
+                          label={WEEKDAY_LABELS[day as Weekday]}
+                          value={
+                            hours === null
+                              ? "Closed"
+                              : hours
+                                ? `${hours[0]}:00 – ${hours[1]}:00`
+                                : "—"
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="col" style={{ gap: 16 }}>
-                {canApprove && s.status === "pending" && (
+                {canApprove && (
                   <div className="card pad">
-                    <h3 style={{ fontSize: 15, marginBottom: 6 }}>Listing review</h3>
+                    <h3 style={{ fontSize: 15, marginBottom: 6 }}>Moderation</h3>
                     <p className="muted" style={{ fontSize: 12.5, marginBottom: 12 }}>
-                      Owner-submitted spot awaiting approval. Approve to show in the public app.
+                      {s.status === "pending"
+                        ? "Owner-submitted spot awaiting approval."
+                        : s.status === "rejected"
+                          ? "This listing was rejected. Delete it or edit and re-approve."
+                          : "Approved listing — reject to hide from the public app."}
                     </p>
-                    <div className="row" style={{ gap: 8 }}>
-                      <button
-                        className="btn sm primary"
-                        disabled={statusMut.isPending}
-                        onClick={() => statusMut.mutate("approved")}
-                      >
-                        Approve listing
-                      </button>
-                      <button
-                        className="btn sm danger"
-                        disabled={statusMut.isPending}
-                        onClick={() => statusMut.mutate("rejected")}
-                      >
-                        Reject
-                      </button>
+                    <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                      {s.status !== "approved" && (
+                        <button
+                          className="btn sm primary"
+                          disabled={statusMut.isPending}
+                          onClick={() => statusMut.mutate("approved")}
+                        >
+                          Approve listing
+                        </button>
+                      )}
+                      {s.status !== "rejected" && (
+                        <button
+                          className="btn sm danger"
+                          disabled={statusMut.isPending || rejectMut.isPending}
+                          onClick={() => setRejectOpen(true)}
+                        >
+                          Reject
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -162,8 +226,7 @@ export function SpotDetailPage() {
                   <div className="card pad">
                     <h3 style={{ fontSize: 15, marginBottom: 6 }}>Rejected listing</h3>
                     <p className="muted" style={{ fontSize: 12.5, marginBottom: 12 }}>
-                      This spot was not approved. Delete it to remove it from the catalog and free the
-                      owner to submit a fresh listing.
+                      Permanently delete this rejected spot from the catalog.
                     </p>
                     <button
                       className="btn sm danger"
@@ -193,29 +256,40 @@ export function SpotDetailPage() {
                   </div>
                 </div>
 
-                <div className="card pad">
-                  <h3 style={{ fontSize: 15, marginBottom: 6 }}>Curation</h3>
-                  <div className="row" style={{ justifyContent: "space-between", marginTop: 10 }}>
-                    <div>
-                      <b style={{ fontSize: 13.5, display: "block" }}>Editor’s pick</b>
-                      <span className="muted" style={{ fontSize: 12 }}>Show in the Home picks rail</span>
+                {canCurate && (
+                  <div className="card pad">
+                    <h3 style={{ fontSize: 15, marginBottom: 6 }}>Curation</h3>
+                    <div className="row" style={{ justifyContent: "space-between", marginTop: 10 }}>
+                      <div>
+                        <b style={{ fontSize: 13.5, display: "block" }}>Editor’s pick</b>
+                        <span className="muted" style={{ fontSize: 12 }}>Show in the Home picks rail</span>
+                      </div>
+                      <button
+                        type="button"
+                        className={`toggle ${s.isEditorsPick ? "on" : ""}`}
+                        disabled={pickMut.isPending}
+                        onClick={() => pickMut.mutate(!s.isEditorsPick)}
+                      />
                     </div>
-                    <button
-                      type="button"
-                      className={`toggle ${s.isEditorsPick ? "on" : ""}`}
-                      disabled={pickMut.isPending}
-                      onClick={() => pickMut.mutate(!s.isEditorsPick)}
-                    />
+                    <Link className="btn sm" to="/curation" style={{ width: "100%", marginTop: 14 }}>
+                      Open curation desk
+                    </Link>
                   </div>
-                  <Link className="btn sm" to="/curation" style={{ width: "100%", marginTop: 14 }}>
-                    Open curation desk
-                  </Link>
-                </div>
+                )}
               </div>
             </div>
           </>
         )}
       </MainScroll>
+
+      {rejectOpen && s && (
+        <RejectSpotModal
+          spotTitle={s.title}
+          pending={rejectMut.isPending}
+          onClose={() => setRejectOpen(false)}
+          onConfirm={(reason) => rejectMut.mutate(reason)}
+        />
+      )}
     </>
   );
 }

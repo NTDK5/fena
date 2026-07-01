@@ -78,6 +78,7 @@ export interface Spot {
   twitter?: string | null;
   phone?: string | null;
   email?: string | null;
+  hours?: Record<string, [number, number] | null> | null;
   createdAt: string;
   updatedAt: string;
   createdBy: string;
