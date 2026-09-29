@@ -11,6 +11,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 3000,
+    // Keep clear of the Express API (default PORT/3000).
+    port: 5173,
   },
 });

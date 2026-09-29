@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   deleteRejectedSpot,
   patchSpotCategory,
@@ -7,10 +7,11 @@ import {
   setEditorsPick,
   updateSpotStatus,
 } from "@/api/spots";
+import { getCategories } from "@/api/admin";
 import { extractErrorMessage } from "@/api/client";
 import { useToast } from "@/components/ui/Toast";
 import { categoryLabel } from "@/lib/format";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, canEditSpotRecord } from "@/lib/permissions";
 import { useAuthStore } from "@/app/authStore";
 import type { Spot, SpotCategory, SpotStatus } from "@/types";
 import { SPOT_CATEGORIES, SPOT_STATUSES } from "../constants";
@@ -90,8 +91,17 @@ function useSpotMutations(spot: Spot) {
 
 export function SpotCategoryCell({ spot }: { spot: Spot }) {
   const authUser = useAuthStore((s) => s.user);
-  const canWrite = hasPermission(authUser, "spots.write");
+  const canWrite = canEditSpotRecord(authUser, spot);
   const { categoryMut, busy } = useSpotMutations(spot);
+  const catsQ = useQuery({
+    queryKey: ["admin-categories"],
+    queryFn: getCategories,
+    staleTime: 1000 * 60 * 5,
+  });
+  const options = (catsQ.data?.filter((c) => c.active).map((c) => c.slug) ?? SPOT_CATEGORIES).slice();
+  if (spot.category && !options.includes(spot.category)) {
+    options.unshift(spot.category);
+  }
 
   if (!canWrite) {
     return (
@@ -110,11 +120,15 @@ export function SpotCategoryCell({ spot }: { spot: Spot }) {
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => categoryMut.mutate(e.target.value as SpotCategory)}
     >
-      {SPOT_CATEGORIES.map((c) => (
-        <option key={c} value={c}>
-          {categoryLabel(c)}
-        </option>
-      ))}
+      {options.map((c) => {
+        const label =
+          catsQ.data?.find((row) => row.slug === c)?.label ?? categoryLabel(c);
+        return (
+          <option key={c} value={c}>
+            {label}
+          </option>
+        );
+      })}
     </select>
   );
 }

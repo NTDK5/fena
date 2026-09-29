@@ -3,18 +3,7 @@ export type SpotStatus = "pending" | "approved" | "rejected";
 export type PriceRange = "free" | "low" | "medium" | "high";
 export type ModerationStatus = "pending" | "approved" | "hidden" | "removed";
 
-export type SpotCategory =
-  | "photo_spot"
-  | "activity"
-  | "gallery"
-  | "workspace"
-  | "restaurant"
-  | "art"
-  | "sports"
-  | "entertainment"
-  | "nature"
-  | "culture"
-  | "nightlife";
+export type SpotCategory = string;
 
 export interface AuthUser {
   id: string;
@@ -56,6 +45,7 @@ export interface Spot {
   title: string;
   description: string;
   category: SpotCategory;
+  themeKey?: string | null;
   address: string;
   lat?: number | null;
   lng?: number | null;
@@ -82,6 +72,19 @@ export interface Spot {
   createdAt: string;
   updatedAt: string;
   createdBy: string;
+  discoveredBy?: string | null;
+  discoverer?: {
+    id: string;
+    name: string;
+    username?: string | null;
+    profileImage?: string | null;
+    homeCity?: string | null;
+  } | null;
+  credit?: {
+    kind: "editor" | "explorer";
+    label: string;
+    explorerId?: string;
+  };
 }
 
 export interface PaginationMeta {
@@ -110,6 +113,8 @@ export interface Vibe {
   name: string;
   icon: string;
   color: string;
+  themeKey?: string | null;
+  family?: string | null;
   createdAt?: string;
 }
 
@@ -117,6 +122,17 @@ export interface Mood {
   id: string;
   name: string;
   icon: string;
+  spotCount?: number;
+}
+
+export interface Category {
+  id: string;
+  slug: string;
+  label: string;
+  icon: string;
+  themeKey: string;
+  sortOrder: number;
+  active: boolean;
   spotCount?: number;
 }
 

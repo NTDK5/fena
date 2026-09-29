@@ -10,6 +10,7 @@ import type {
   SettingsResponse,
   PlatformConfig,
   Mood,
+  Category,
   AuditEntry,
   PaginationMeta,
 } from "@/types";
@@ -100,6 +101,43 @@ export async function updateMood(
 
 export async function deleteMood(id: string) {
   const { data } = await api.delete(`/admin/moods/${id}`);
+  return data;
+}
+
+export async function getCategories() {
+  const { data } = await api.get<Category[]>("/admin/categories");
+  return data;
+}
+
+export async function createCategory(payload: {
+  label: string;
+  slug?: string;
+  icon?: string;
+  themeKey?: string;
+  sortOrder?: number;
+  active?: boolean;
+}) {
+  const { data } = await api.post<Category>("/admin/categories", payload);
+  return data;
+}
+
+export async function updateCategory(
+  id: string,
+  payload: Partial<{
+    label: string;
+    slug: string;
+    icon: string;
+    themeKey: string;
+    sortOrder: number;
+    active: boolean;
+  }>
+) {
+  const { data } = await api.put<Category>(`/admin/categories/${id}`, payload);
+  return data;
+}
+
+export async function deleteCategory(id: string) {
+  const { data } = await api.delete(`/admin/categories/${id}`);
   return data;
 }
 

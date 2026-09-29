@@ -68,6 +68,7 @@ export interface SpotPayload {
   email?: string;
   images?: string[];
   thumbnail?: string;
+  discoveredBy?: string | null;
 }
 
 export async function createSpot(payload: SpotPayload, files?: File[]) {

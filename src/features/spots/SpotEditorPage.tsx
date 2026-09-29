@@ -5,6 +5,8 @@ import { z } from "zod";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createSpot, getSpot, updateSpot } from "@/api/spots";
+import { listExplorers } from "@/api/explorers";
+import { getCategories } from "@/api/admin";
 import { extractErrorMessage } from "@/api/client";
 import { Topbar } from "@/components/shell/Topbar";
 import { MainScroll } from "@/components/shell/AppShell";
@@ -12,7 +14,7 @@ import { PageHead } from "@/components/shell/PageHead";
 import { CardSkeleton } from "@/components/ui/states";
 import { useToast } from "@/components/ui/Toast";
 import { categoryLabel } from "@/lib/format";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, isFenaExplorer } from "@/lib/permissions";
 import { useAuthStore } from "@/app/authStore";
 import { SPOT_CATEGORIES, SPOT_STATUSES, PRICE_RANGES } from "./constants";
 import {
@@ -44,6 +46,7 @@ const schema = z.object({
   email: z.string().optional(),
   status: z.enum(["pending", "approved", "rejected"]),
   hours: z.record(z.tuple([z.number(), z.number()]).nullable().optional()),
+  discoveredBy: z.string().optional(),
 });
 
 export function SpotEditorPage() {
@@ -55,11 +58,28 @@ export function SpotEditorPage() {
   const authUser = useAuthStore((s) => s.user);
   const canApprove = hasPermission(authUser, "spots.approve");
   const canWrite = hasPermission(authUser, "spots.write");
+  const explorer = isFenaExplorer(authUser);
+  const canAssignExplorer = canWrite && !explorer;
 
+  const [explorerQuery, setExplorerQuery] = useState("");
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [newFiles, setNewFiles] = useState<File[]>([]);
-
+  const explorersQ = useQuery({
+    queryKey: ["explorers", explorerQuery],
+    queryFn: () => listExplorers(explorerQuery),
+    enabled: canAssignExplorer,
+  });
   const spotQ = useQuery({ queryKey: ["spot", id], queryFn: () => getSpot(id!), enabled: isEdit });
+  const catsQ = useQuery({
+    queryKey: ["admin-categories"],
+    queryFn: getCategories,
+    staleTime: 1000 * 60 * 5,
+  });
+  const categoryOptions = (() => {
+    const fromApi = catsQ.data?.filter((c) => c.active).map((c) => ({ slug: c.slug, label: c.label })) ?? [];
+    if (fromApi.length) return fromApi;
+    return SPOT_CATEGORIES.map((c) => ({ slug: c, label: categoryLabel(c) }));
+  })();
 
   const {
     register,
@@ -83,10 +103,14 @@ export function SpotEditorPage() {
 
   const mutation = useMutation({
     mutationFn: (values: SpotFormValues) => {
-      const payload = formValuesToPayload(values, {
-        includeStatus: isEdit && canApprove,
-        keptImages: isEdit ? existingImages : undefined,
-      });
+      const payload = formValuesToPayload(
+        explorer ? { ...values, discoveredBy: authUser?.id ?? "" } : values,
+        {
+          includeStatus: isEdit && canApprove,
+          includeCredit: true,
+          keptImages: isEdit ? existingImages : undefined,
+        },
+      );
       return isEdit
         ? updateSpot(id!, payload, newFiles.length ? newFiles : undefined)
         : createSpot(payload, newFiles.length ? newFiles : undefined);
@@ -112,6 +136,12 @@ export function SpotEditorPage() {
   }
 
   const status = watch("status");
+  const locked =
+    explorer &&
+    isEdit &&
+    !!spotQ.data &&
+    spotQ.data.createdBy !== authUser?.id &&
+    spotQ.data.discoveredBy !== authUser?.id;
 
   return (
     <>
@@ -127,7 +157,7 @@ export function SpotEditorPage() {
           <button
             type="button"
             className="btn primary sm"
-            disabled={mutation.isPending || !canWrite}
+            disabled={mutation.isPending || !canWrite || locked}
             onClick={handleSubmit((v) => mutation.mutate(v))}
           >
             {mutation.isPending ? "Saving…" : isEdit ? "Save changes" : "Create spot"}
@@ -137,6 +167,13 @@ export function SpotEditorPage() {
         {!canWrite && (
           <div className="card pad" style={{ marginBottom: 16, borderColor: "var(--warn)" }}>
             <p style={{ fontSize: 13 }}>You need <span className="mono">spots.write</span> to save spot changes.</p>
+          </div>
+        )}
+        {locked && (
+          <div className="card pad" style={{ marginBottom: 16 }}>
+            <p style={{ fontSize: 13, margin: 0 }}>
+              You can edit places you listed or that were credited to you.
+            </p>
           </div>
         )}
 
@@ -157,9 +194,9 @@ export function SpotEditorPage() {
               <div className="row" style={{ gap: 14, alignItems: "flex-start" }}>
                 <Field label="Category" error={errors.category?.message} style={{ flex: 1 }}>
                   <select className="input" {...register("category")}>
-                    {SPOT_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {categoryLabel(c)}
+                    {categoryOptions.map((c) => (
+                      <option key={c.slug} value={c.slug}>
+                        {c.label}
                       </option>
                     ))}
                   </select>
@@ -193,6 +230,40 @@ export function SpotEditorPage() {
               <Field label="Address" error={errors.address?.message}>
                 <input className="input" {...register("address")} placeholder="Bole Rd, above Edna Mall" />
               </Field>
+              {explorer ? (
+                <Field label="Credit">
+                  <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+                    Credited to you. Followers are notified when this place goes live. Your public profile is what people see on the spot.
+                  </p>
+                </Field>
+              ) : canAssignExplorer ? (
+                <Field label="Credit a Fena Explorer">
+                  <input
+                    className="input"
+                    value={explorerQuery}
+                    onChange={(e) => setExplorerQuery(e.target.value)}
+                    placeholder="Search explorers by name"
+                    style={{ marginBottom: 8 }}
+                  />
+                  <select className="input" {...register("discoveredBy")}>
+                    <option value="">Fena editor — no public profile</option>
+                    {spotQ.data?.discoverer &&
+                    !(explorersQ.data ?? []).some((person) => person.id === spotQ.data?.discoverer?.id) ? (
+                      <option value={spotQ.data.discoverer.id}>{spotQ.data.discoverer.name}</option>
+                    ) : null}
+                    {(explorersQ.data ?? []).map((person) => (
+                      <option key={person.id} value={person.id}>
+                        {person.name}
+                        {person.username ? ` · @${person.username}` : ""}
+                        {person.homeCity ? ` · ${person.homeCity}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="muted" style={{ fontSize: 11.5, marginTop: 6 }}>
+                    Leave this as Fena editor when staff listed the place and nobody should be shown as the discoverer.
+                  </p>
+                </Field>
+              ) : null}
               <div className="row" style={{ gap: 14, alignItems: "flex-start" }}>
                 <Field label="Latitude" style={{ flex: 1 }}>
                   <input className="input" {...register("lat")} placeholder="9.0108" inputMode="decimal" />

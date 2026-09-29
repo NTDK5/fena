@@ -8,7 +8,8 @@ export type IconName =
   | "pin"
   | "users"
   | "key"
-  | "store";
+  | "store"
+  | "compass";
 
 const PATHS: Record<IconName, React.ReactElement> = {
   pulse: <path d="M3 12h3l2-7 4 14 2-7h4" />,
@@ -50,6 +51,12 @@ const PATHS: Record<IconName, React.ReactElement> = {
     <>
       <path d="M3 9l9-6 9 6v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
       <path d="M9 21V12h6v9" />
+    </>
+  ),
+  compass: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M14.5 9.5l-2 5-5 2 2-5z" />
     </>
   ),
 };

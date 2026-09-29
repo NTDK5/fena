@@ -108,7 +108,10 @@ export function SpotDetailPage() {
           <CardSkeleton rows={6} />
         ) : (
           <>
-            <PageHead title={s.title} sub={s.address}>
+            <PageHead
+              title={s.title}
+              sub={`${s.address} · ${s.credit?.kind === "explorer" ? `Discovered by ${s.credit.label}` : "Fena editor"}`}
+            >
               <span className={`pill ${s.status === "approved" ? "ok" : s.status === "rejected" ? "danger" : "warn"}`}>
                 <span className="dot" /> {s.status ?? "approved"}
               </span>

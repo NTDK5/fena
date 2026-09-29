@@ -3,10 +3,16 @@ import { getAuthState, useAuthStore } from "@/app/authStore";
 import { queryClient } from "@/app/queryClient";
 import type { ApiErrorEnvelope } from "@/types";
 
-const baseURL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+/** Host only — this client always appends `/api`. Strip a trailing `/api` if present. */
+function resolveApiOrigin(): string {
+  const raw = (import.meta.env.VITE_API_URL || "http://localhost:3000").trim();
+  return raw.replace(/\/+$/, "").replace(/\/api$/i, "");
+}
+
+const apiOrigin = resolveApiOrigin();
 
 export const api = axios.create({
-  baseURL: `${baseURL}/api`,
+  baseURL: `${apiOrigin}/api`,
   withCredentials: true,
 });
 
@@ -28,7 +34,7 @@ async function refreshAccessToken(): Promise<string | null> {
   }
   try {
     const { data } = await axios.post(
-      `${baseURL}/api/auth/refresh`,
+      `${apiOrigin}/api/auth/refresh`,
       { refreshToken },
       { withCredentials: true }
     );

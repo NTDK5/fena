@@ -10,6 +10,7 @@ export async function createVibe(payload: {
   name: string;
   icon: string;
   color: string;
+  themeKey?: string | null;
 }) {
   const { data } = await api.post<Vibe>("/vibes", payload);
   return data;
@@ -17,7 +18,7 @@ export async function createVibe(payload: {
 
 export async function updateVibe(
   id: string,
-  payload: Partial<{ name: string; icon: string; color: string }>
+  payload: Partial<{ name: string; icon: string; color: string; themeKey: string | null }>
 ) {
   const { data } = await api.put<Vibe>(`/vibes/${id}`, payload);
   return data;

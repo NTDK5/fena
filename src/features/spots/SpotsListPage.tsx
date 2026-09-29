@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { listSpots, searchSpots } from "@/api/spots";
-import { getOverview } from "@/api/admin";
+import { getOverview, getCategories } from "@/api/admin";
 import { Topbar } from "@/components/shell/Topbar";
 import { MainScroll } from "@/components/shell/AppShell";
 import { PageHead } from "@/components/shell/PageHead";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/ui/states";
 import { categoryLabel, duotoneFor, formatNumber } from "@/lib/format";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, canEditSpotRecord } from "@/lib/permissions";
 import { useAuthStore } from "@/app/authStore";
 import type { SpotCategory, SpotStatus } from "@/types";
 import { SPOT_CATEGORIES, SPOT_STATUSES } from "./constants";
@@ -22,6 +22,7 @@ export function SpotsListPage() {
   const navigate = useNavigate();
   const authUser = useAuthStore((s) => s.user);
   const canApprove = hasPermission(authUser, "spots.approve");
+  const canWrite = hasPermission(authUser, "spots.write");
   const [searchParams] = useSearchParams();
   const initialQ = searchParams.get("q") ?? "";
   const [page, setPage] = useState(1);
@@ -38,6 +39,14 @@ export function SpotsListPage() {
     enabled: canApprove,
     select: (d) => d.kpis.pendingSpots ?? 0,
   });
+  const catsQ = useQuery({
+    queryKey: ["admin-categories"],
+    queryFn: getCategories,
+    staleTime: 1000 * 60 * 5,
+  });
+  const categoryFilterOptions =
+    catsQ.data?.map((c) => ({ slug: c.slug, label: c.label })) ??
+    SPOT_CATEGORIES.map((c) => ({ slug: c, label: categoryLabel(c) }));
 
   const listQ = useQuery({
     queryKey: ["spots", { page, category, status }],
@@ -61,9 +70,11 @@ export function SpotsListPage() {
   return (
     <>
       <Topbar crumbs={[{ label: "Catalog" }, { label: "Spots", bold: true }]} showSearch={false}>
-        <button className="btn primary sm" onClick={() => navigate("/spots/new")}>
-          + New spot
-        </button>
+        {canWrite ? (
+          <button className="btn primary sm" onClick={() => navigate("/spots/new")}>
+            + New spot
+          </button>
+        ) : null}
       </Topbar>
       <MainScroll>
         <PageHead
@@ -122,9 +133,9 @@ export function SpotsListPage() {
               }}
             >
               <option value="">All categories</option>
-              {SPOT_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {categoryLabel(c)}
+              {categoryFilterOptions.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.label}
                 </option>
               ))}
             </select>
@@ -195,7 +206,7 @@ export function SpotsListPage() {
                         {s.thumbnail ? (
                           <img className="thumb" src={s.thumbnail} alt="" />
                         ) : (
-                          <div className={`thumb ${duotoneFor(s.category)}`} />
+                          <div className={`thumb ${duotoneFor(s.category, s.themeKey)}`} />
                         )}
                         <div>
                           <b style={{ fontSize: 13.5 }}>{s.title}</b>
@@ -217,9 +228,13 @@ export function SpotsListPage() {
                       <SpotEditorsPickCell spot={s} />
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <Link className="btn ghost sm" to={`/spots/${s.id}/edit`}>
-                        Edit
-                      </Link>
+                      {canEditSpotRecord(authUser, s) ? (
+                        <Link className="btn ghost sm" to={`/spots/${s.id}/edit`}>
+                          Edit
+                        </Link>
+                      ) : (
+                        <span className="muted" style={{ fontSize: 12 }}>View</span>
+                      )}
                     </td>
                   </tr>
                 ))}

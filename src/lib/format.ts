@@ -37,8 +37,29 @@ export function categoryLabel(c?: string | null): string {
   return CATEGORY_LABELS[c] ?? c;
 }
 
-/** Map a spot category to the closest design duotone class. */
-export function duotoneFor(c?: SpotCategory | string | null): string {
+/** Map a themeKey or category slug to the closest design duotone class. */
+export function duotoneFor(
+  c?: SpotCategory | string | null,
+  themeKey?: string | null
+): string {
+  const theme = String(themeKey || "").trim().toLowerCase();
+  if (theme) {
+    const themeMap: Record<string, string> = {
+      cafe: "duo-cafe",
+      roof: "duo-rooftop",
+      gallery: "duo-gallery",
+      park: "duo-park",
+      night: "duo-bar",
+      alley: "duo-alley",
+      water: "duo-gallery",
+      desert: "duo-cafe",
+      studio: "duo-cafe",
+      court: "duo-park",
+      paper: "duo-gallery",
+      cream: "duo-gallery",
+    };
+    if (themeMap[theme]) return themeMap[theme];
+  }
   switch (c) {
     case "restaurant":
     case "workspace":

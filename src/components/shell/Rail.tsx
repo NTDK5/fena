@@ -5,6 +5,7 @@ import { useAuthStore } from "@/app/authStore";
 import { logout } from "@/api/client";
 import { getReviews } from "@/api/admin";
 import { getPendingOwnerCount } from "@/api/spotOwners";
+import { getPendingExplorerCount } from "@/api/explorersAdmin";
 import { initials } from "@/lib/format";
 import { displayRole, hasPermission } from "@/lib/permissions";
 
@@ -31,6 +32,7 @@ const NAV: NavItem[] = [
   { id: "users", label: "Users", to: "/users", icon: "users", permission: "users.read" },
   { id: "roles", label: "Roles", to: "/roles", icon: "key", permission: "roles.manage" },
   { id: "spot-owners", label: "Spot Owners", to: "/spot-owners", icon: "store", permission: "spot_owners.approve" },
+  { id: "explorers", label: "Explorers", to: "/explorers", icon: "compass", permission: "explorers.approve" },
   { group: "Platform" },
   { id: "settings", label: "Settings", to: "/settings", icon: "gear", permissionAny: ["settings.read", "settings.write"] },
 ];
@@ -54,6 +56,13 @@ export function Rail({ open }: { open?: boolean }) {
     queryFn: getPendingOwnerCount,
     refetchInterval: 60_000,
     enabled: hasPermission(user, "spot_owners.approve"),
+  });
+
+  const { data: pendingExplorers } = useQuery({
+    queryKey: ["explorer-pending-count"],
+    queryFn: getPendingExplorerCount,
+    refetchInterval: 60_000,
+    enabled: hasPermission(user, "explorers.approve"),
   });
 
   const { data: openCount } = useQuery({
@@ -101,6 +110,9 @@ export function Rail({ open }: { open?: boolean }) {
               ) : null}
               {item.id === "spot-owners" && pendingOwners ? (
                 <span className="badge">{pendingOwners}</span>
+              ) : null}
+              {item.id === "explorers" && pendingExplorers ? (
+                <span className="badge">{pendingExplorers}</span>
               ) : null}
             </NavLink>
           );

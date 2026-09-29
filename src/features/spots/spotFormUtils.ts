@@ -21,6 +21,7 @@ export interface SpotFormValues {
   email: string;
   status: SpotStatus;
   hours: SpotHours;
+  discoveredBy: string;
 }
 
 export function spotToFormValues(spot: Spot): SpotFormValues {
@@ -43,6 +44,7 @@ export function spotToFormValues(spot: Spot): SpotFormValues {
     email: spot.email ?? "",
     status: spot.status ?? "approved",
     hours: (spot.hours as SpotHours | null | undefined) ?? {},
+    discoveredBy: spot.discoveredBy ?? "",
   };
 }
 
@@ -66,6 +68,7 @@ export function defaultSpotFormValues(): SpotFormValues {
     email: "",
     status: "approved",
     hours: {},
+    discoveredBy: "",
   };
 }
 
@@ -81,7 +84,7 @@ function normalizeHours(hours: SpotHours): SpotHours | undefined {
 
 export function formValuesToPayload(
   values: SpotFormValues,
-  opts?: { includeStatus?: boolean; keptImages?: string[] },
+  opts?: { includeStatus?: boolean; keptImages?: string[]; includeCredit?: boolean },
 ): SpotPayload {
   const payload: SpotPayload = {
     title: values.title.trim(),
@@ -120,6 +123,7 @@ export function formValuesToPayload(
   if (hours) payload.hours = hours;
 
   if (opts?.includeStatus) payload.status = values.status;
+  if (opts?.includeCredit) payload.discoveredBy = (values.discoveredBy || "").trim();
 
   if (opts?.keptImages) {
     payload.images = opts.keptImages;
